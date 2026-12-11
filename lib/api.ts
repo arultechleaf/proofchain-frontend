@@ -322,6 +322,8 @@ export const notificationsApi = {
   markAllRead: () => api.post('/notifications/read-all'),
   remove: (id: Id) => api.delete(`/notifications/${id}`),
   clearRead: () => api.delete('/notifications/read'),
+  registerDevice: (token: string) => api.post('/notifications/devices', { token, platform: 'web' }, { silent: true }),
+  unregisterDevice: (token: string) => api.post('/notifications/devices/unregister', { token }, { silent: true, timeout: 5000 }),
 };
 
 // ── Subscriptions ─────────────────────────────────────────────────────────────

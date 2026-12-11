@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, ReactNode } from 'react';
 import { authApi, rolesApi, session } from './api';
+import { releasePush } from './push';
 import { setScreens, type ScreenAccess } from './access';
 import { roleLabel } from './utils';
 import type { User } from '@/models';
@@ -115,6 +116,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = async () => {
     // Tell the server first, while the token is still attached; the redirect below ends the page anyway.
+    try { await releasePush(); } catch { /* a leftover token moves to the next user who signs in here */ }
     try { await authApi.logout(); } catch { /* signing out locally is what matters */ }
     session.clear();
     setToken(null);

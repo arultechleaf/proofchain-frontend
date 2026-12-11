@@ -1573,6 +1573,7 @@ textarea.form-input { resize: none; }
 }
 .notif-item-time { color: #55655d; font-size: 11px; }
 .notif-dot { width: 7px; height: 7px; border-radius: 50%; background: #3ddc84; display: inline-block; flex-shrink: 0; }
+.notif-push-row { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 10px 16px; border-top: 1px solid rgba(24, 34, 29, 0.8); color: #9aa9a1; font-size: 12px; }
 .notif-pop-foot {
   display: block; text-align: center; padding: 11px; font-size: 13px; font-weight: 600; color: #3ddc84;
   border-top: 1px solid rgba(24, 34, 29,0.8); text-decoration: none;

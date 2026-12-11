@@ -7,8 +7,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Bell, CheckCheck, CheckCircle2, CreditCard, FileText, Package } from 'lucide-react';
+import { Bell, BellOff, BellRing, CheckCheck, CheckCircle2, CreditCard, FileText, Package } from 'lucide-react';
 import { notificationsApi } from '@/lib/api';
+import { usePushNotifications } from '@/controllers/usePushNotifications';
 import { formatRelative } from '@/lib/utils';
 import type { AppNotification, NotificationType } from '@/models';
 
@@ -33,6 +34,7 @@ export function NotificationBell({ enabled }: { enabled: boolean }) {
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
   const countRequest = useRef<Promise<void> | null>(null);
+  const push = usePushNotifications(enabled);
 
   useEffect(() => { openRef.current = open; }, [open]);
 
@@ -176,6 +178,20 @@ export function NotificationBell({ enabled }: { enabled: boolean }) {
               );
             })}
           </div>
+
+          {push.status !== 'unavailable' && (
+            <div className="notif-push-row">
+              {push.status === 'blocked' ? (
+                <span>Push is blocked. Allow notifications for this site in your browser settings.</span>
+              ) : (
+                <button type="button" className="notif-link-btn" onClick={push.toggle} disabled={push.busy}>
+                  {push.status === 'on' ? <BellOff size={13} /> : <BellRing size={13} />}
+                  {push.status === 'on' ? 'Turn off push on this device' : 'Turn on push on this device'}
+                </button>
+              )}
+              {push.failed && <span role="alert">Could not change push notifications. Try again.</span>}
+            </div>
+          )}
 
           <Link href="/notifications" className="notif-pop-foot" onClick={() => setOpen(false)}>View all notifications</Link>
         </div>
