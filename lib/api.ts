@@ -63,18 +63,24 @@ const requestStarted = () => { pendingRequests += 1; setGlobalLoading?.(true); }
 const requestFinished = () => { pendingRequests = Math.max(0, pendingRequests - 1); if (pendingRequests === 0) setGlobalLoading?.(false); };
 
 // ── Request interceptor — attach JWT ──────────────────────────────────────────
+/** Requests sent with `{ silent: true }` (e.g. background polling) do not switch on the global loader. */
+declare module 'axios' {
+  interface AxiosRequestConfig { silent?: boolean }
+}
+const isSilent = (config?: { silent?: boolean }) => !!config?.silent;
+
 api.interceptors.request.use((config) => {
-  requestStarted();
+  if (!isSilent(config)) requestStarted();
   const token = session.getToken();
   if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
-}, (err) => { requestFinished(); return Promise.reject(err); });
+}, (err) => { if (!isSilent(err?.config)) requestFinished(); return Promise.reject(err); });
 
 // ── Response interceptor — handle 401 ────────────────────────────────────────
 api.interceptors.response.use(
-  (res) => { requestFinished(); return res; },
+  (res) => { if (!isSilent(res.config)) requestFinished(); return res; },
   (err) => {
-    requestFinished();
+    if (!isSilent(err?.config)) requestFinished();
     // A 401 from the sign-in form itself means "wrong password", not "session expired":
     // redirecting would reload the page and throw the error message away.
     const onPublicPage = typeof window !== 'undefined' && PUBLIC_PATHS.includes(window.location.pathname);
@@ -365,4 +371,58 @@ export const walletApi = {
     userId: Id,
     data: { requestId: string; amount: number; reason: string },
   ) => api.post(`/wallet/users/${userId}/credits`, data),
+};
+
+// ── AI Automation ────────────────────────────────────────────────────────────
+/** AI calls can take longer than ordinary requests. */
+const AI_TIMEOUT = 120000;
+
+export const aiApi = {
+  health: () => api.get('/ai/health'),
+  dashboard: () => api.get('/ai/dashboard'),
+  usage: (days = 30) => api.get('/ai/usage', { params: { days } }),
+  tasks: (params?: Params) => api.get('/ai/tasks', { params }),
+  /** Polled while a task runs, so it does not flash the global loader. */
+  task: (id: Id) => api.get(`/ai/tasks/${id}`, { silent: true }),
+
+  conversations: () => api.get('/ai/assistant/conversations'),
+  conversation: (id: Id) => api.get(`/ai/assistant/conversations/${id}`),
+  renameConversation: (id: Id, title: string) => api.patch(`/ai/assistant/conversations/${id}`, { title }),
+  deleteConversation: (id: Id) => api.delete(`/ai/assistant/conversations/${id}`),
+  chat: (message: string, conversationId?: number) =>
+    api.post('/ai/assistant/chat', { message, conversationId }, { timeout: AI_TIMEOUT, silent: true }),
+
+  documents: () => api.get('/ai/documents'),
+  document: (id: Id) => api.get(`/ai/documents/${id}`),
+  uploadDocument: (file: File, opts: { title?: string; documentKey?: string; deliveryId?: number } = {}) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    if (opts.title) fd.append('title', opts.title);
+    if (opts.documentKey) fd.append('documentKey', opts.documentKey);
+    if (opts.deliveryId) fd.append('deliveryId', String(opts.deliveryId));
+    return api.post('/ai/documents', fd, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: AI_TIMEOUT });
+  },
+  deleteDocument: (id: Id) => api.delete(`/ai/documents/${id}`),
+  analyzeDocument: (id: Id) => api.post(`/ai/documents/${id}/analyze`),
+  compareDocuments: (id: Id, otherId: number) => api.post(`/ai/documents/${id}/compare`, { otherId }),
+  analysisPdf: (analysisId: Id) => api.get(`/ai/documents/analysis/${analysisId}/pdf`, { responseType: 'blob' }),
+
+  metrics: (days = 30) => api.get('/ai/analytics/metrics', { params: { days } }),
+  insights: (kind?: string) => api.get('/ai/analytics/insights', { params: { kind } }),
+  requestInsight: (kind: string, days?: number) => api.post('/ai/analytics/insights', { kind, days }),
+  predictions: (kind?: string) => api.get('/ai/analytics/predictions', { params: { kind } }),
+  runPredictions: () => api.post('/ai/analytics/predictions'),
+
+  reports: () => api.get('/ai/reports'),
+  requestReport: (data: { type: string; format: 'pdf' | 'xlsx'; days?: number; aiSummary?: boolean }) => api.post('/ai/reports', data),
+  downloadReport: (taskId: Id) => api.get(`/ai/reports/${taskId}/download`, { responseType: 'blob' }),
+
+  workflows: () => api.get('/ai/automation/workflows'),
+  createWorkflow: (data: Record<string, unknown>) => api.post('/ai/automation/workflows', data),
+  updateWorkflow: (id: Id, data: Record<string, unknown>) => api.patch(`/ai/automation/workflows/${id}`, data),
+  deleteWorkflow: (id: Id) => api.delete(`/ai/automation/workflows/${id}`),
+  testWorkflow: (id: Id) => api.post(`/ai/automation/workflows/${id}/test`),
+  workflowLogs: (workflowId?: number) => api.get('/ai/automation/logs', { params: { workflowId } }),
+  approvals: (status?: string) => api.get('/ai/automation/approvals', { params: { status } }),
+  decideApproval: (id: Id, approve: boolean, note?: string) => api.post(`/ai/automation/approvals/${id}/decide`, { approve, note }),
 };

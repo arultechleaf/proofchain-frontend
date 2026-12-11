@@ -6,6 +6,12 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import {
+  Bot,
+  FileBarChart,
+  FileSearch,
+  LineChart,
+  Sparkles,
+  Workflow,
   Cpu,
   LayoutDashboard,
   Package,
@@ -227,6 +233,39 @@ const NAV_ITEMS: NavItem[] = [
     label: 'Blockchain Explorer',
   },
 
+  // AI AUTOMATION
+  {
+    href: '/ai',
+    icon: Sparkles,
+    label: 'AI Dashboard',
+    section: 'AI Automation',
+  },
+  {
+    href: '/ai/assistant',
+    icon: Bot,
+    label: 'AI Assistant',
+  },
+  {
+    href: '/ai/documents',
+    icon: FileSearch,
+    label: 'Document Analysis',
+  },
+  {
+    href: '/ai/analytics',
+    icon: LineChart,
+    label: 'Analytics & Predictions',
+  },
+  {
+    href: '/ai/automation',
+    icon: Workflow,
+    label: 'Automation',
+  },
+  {
+    href: '/ai/reports',
+    icon: FileBarChart,
+    label: 'AI Reports',
+  },
+
   // ADMINISTRATION
   {
     href: '/audit',
@@ -271,6 +310,9 @@ const NAV_ITEMS: NavItem[] = [
   },
 ];
 
+/** Menu groups left out of the sidebar. Their pages still work by URL (e.g. /ai). Remove a name to show it again. */
+const HIDDEN_GROUPS = new Set(['AI Automation']);
+
 // Assign each item to its declared section.
 const GROUPED_ITEMS = (() => {
   let currentSection = '';
@@ -283,7 +325,7 @@ const GROUPED_ITEMS = (() => {
       group: currentSection,
     };
   });
-})();
+})().filter((item) => !HIDDEN_GROUPS.has(item.group));
 
 /** Icon shown beside each main group title. */
 const GROUP_ICONS: Record<string, ElementType> = {
@@ -294,6 +336,7 @@ const GROUP_ICONS: Record<string, ElementType> = {
   Reports: BarChart3,
   'My Company': Building2,
   Blockchain: Cpu,
+  'AI Automation': Sparkles,
   Administration: Settings,
 };
 
